@@ -2,7 +2,9 @@
 
 把电子表格或网页中的表格转为 GitHub Markdown。复制结果之前，可以检查编号、超链接、换行和行列结构。
 
-[English](README.md)
+[下载 v0.1.0 离线版](https://github.com/trannguyen611249-collab/PasteTune/releases/download/v0.1.0/PasteTune.html) · [English](README.md)
+
+![PasteTune — spreadsheet to Markdown](docs/preview.png)
 
 ## 使用
 

@@ -2,7 +2,9 @@
 
 Copy a range of cells and turn it into a GitHub Markdown table. Inspect the result before you paste it into a README or issue. No server, account, or AI API required.
 
-[中文说明](README.zh-CN.md)
+[Download v0.1.0 · Offline HTML](https://github.com/trannguyen611249-collab/PasteTune/releases/download/v0.1.0/PasteTune.html) · [中文说明](README.zh-CN.md)
+
+![PasteTune — spreadsheet to Markdown](docs/preview.png)
 
 ## Try it
 
