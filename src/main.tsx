@@ -27,12 +27,11 @@ import './style.css'
 const example = readTable(
   '',
   `<table>
-<tr><th>编号</th><th>工具</th><th>用途</th><th>文档</th></tr>
-<tr><td>001</td><td>Vite</td><td>前端构建</td><td><a href="https://vite.dev/">官网</a></td></tr>
-<tr><td>002</td><td>React</td><td>界面开发</td><td><a href="https://react.dev/">官网</a></td></tr>
-<tr><td>003</td><td>Vitest</td><td>单元测试</td><td><a href="https://vitest.dev/">官网</a></td></tr>
-<tr><td>004</td><td>Figma</td><td>原型设计</td><td><a href="https://figma.com/">官网</a></td></tr>
-<tr><td>005</td><td>GitHub</td><td>代码托管</td><td><a href="https://github.com/">官网</a></td></tr>
+<tr><th>分组</th><th>工具</th><th>用途</th></tr>
+<tr><td rowspan="2">前端</td><td><a href="https://vite.dev/">Vite</a></td><td>构建<br>预览</td></tr>
+<tr><td><a href="https://react.dev/">React</a></td><td>界面开发</td></tr>
+<tr><td rowspan="2">测试</td><td><a href="https://vitest.dev/">Vitest</a></td><td>单元测试</td></tr>
+<tr><td><a href="https://playwright.dev/">Playwright</a></td><td>浏览器测试</td></tr>
 </table>`,
 )
 const errors: Record<string, string> = {
@@ -166,7 +165,8 @@ function App() {
           (table.uneven.length > 8 ? ' 等' : '') +
           ' 行列数不足，已在末尾补空。',
       )
-    if (table.merged) notices.push(table.merged + ' 个合并区域已展开，仅在左上角保留内容。')
+    if (table.merged && !result.canFill)
+      notices.push('填充后内容过大，仅保留合并区域左上角的值。请分批粘贴。')
     if (table.blocked) notices.push(table.blocked + ' 个非标准或非 HTTP(S) 链接仅保留文字。')
     if (!options.links && result.links) notices.push(result.links + ' 个链接已转为文字。')
     if (result.breaks)
@@ -192,7 +192,7 @@ function App() {
             <img src="./mark.svg" alt="" />
             PasteTune
           </div>
-          <span className="version">v0.1.0</span>
+          <span className="version">v0.2.0</span>
           <span className="grow" />
           <span className="local">
             <LockKeyhole />
@@ -364,6 +364,29 @@ function App() {
               <span>等待输入</span>
             )}
           </div>
+          {table && result && table.merged > 0 && (
+            <div className="merge-info">
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={!result.canFill}
+                  checked={!!options.fill && result.canFill}
+                  onChange={(e) => {
+                    setOptions({ ...options, fill: e.target.checked })
+                    setCopied(false)
+                  }}
+                />
+                填充合并区域
+              </label>
+              <span>
+                {table.merged} 个区域 · {result.ranges.slice(0, 5).join('、')}
+                {table.merged > 5 ? '…' : ''}
+              </span>
+              <span>
+                {options.fill && result.canFill ? '已在输出中重复填入原值' : '仅保留左上角的值'}
+              </span>
+            </div>
+          )}
           {notices.map((n) => (
             <p key={n}>{n}</p>
           ))}
@@ -388,7 +411,8 @@ function App() {
           </p>
           <h3>2. 检查转换结果</h3>
           <p>
-            首行是数据时，取消「首行作表头」即可自动补列名。预览展示行列布局，实际渲染以目标编辑器为准。转换检查只覆盖行列、合并区域、换行和可读取的链接。
+            首行是数据时，取消「首行作表头」即可自动补列名。有合并单元格时，可在下方「转换检查」切换「填充合并区域」。坐标以粘贴范围的左上角为
+            A1。预览展示行列布局，实际渲染以目标编辑器为准。转换检查只覆盖行列、合并区域、换行和可读取的链接。
           </p>
           <h3>3. 复制 Markdown</h3>
           <p>

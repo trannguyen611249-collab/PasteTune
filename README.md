@@ -2,13 +2,13 @@
 
 Copy a range of cells and turn it into a GitHub Markdown table. Inspect the result before you paste it into a README or issue. No server, account, or AI API required.
 
-[Download v0.1.0 · Offline HTML](https://github.com/trannguyen611249-collab/PasteTune/releases/download/v0.1.0/PasteTune.html) · [中文说明](README.zh-CN.md)
+[Download v0.2.0 · Offline HTML](https://github.com/trannguyen611249-collab/PasteTune/releases/download/v0.2.0/PasteTune.html) · [中文说明](README.zh-CN.md)
 
 ![PasteTune — spreadsheet to Markdown](docs/preview.png)
 
 ## Try it
 
-Open the standalone `PasteTune.html` in a modern browser, or start the development server below. The interface is in Chinese in v0.1.
+Open the standalone `PasteTune.html` in a modern browser, or start the development server below. The interface is in Chinese in v0.2.
 
 1. Copy one table from a spreadsheet or a web page. Press **Ctrl+V** (macOS: **⌘V**) anywhere on the main page. This replaces the example.
 2. Turn off **首行作表头** to generate column names. Choose whether to keep links and line breaks.
@@ -29,7 +29,7 @@ A two-column range with an ID and a literal pipe becomes:
 ## What is preserved?
 
 - A single HTML table takes priority over plain text. Otherwise, input is parsed as tab-separated values, including quoted multiline fields. Numbers are kept as strings.
-- Absolute HTTP(S) links with no credentials are kept when supplied in HTML. Relative links become text. Merged regions keep their value in the top-left cell.
+- Absolute HTTP(S) links with no credentials are kept when supplied in HTML. Relative links become text. Merged regions keep their value in the top-left cell by default. Enable **填充合并区域** in the report to repeat labels across their original ranges, without changing ordinary blank cells. Addresses start at A1 in the pasted selection. Excessively large expansions are disabled.
 - The report checks row lengths, merges, links and line breaks. Preview shows the table layout, not a complete GitHub renderer. Formatting, images and formulas are not exported. Markdown may collapse whitespace. Content missing from the clipboard cannot be recovered.
 - Maximum per paste: 1,000,000 characters per representation, 200 columns and 10,000 cells after expansion. Nested and multiple tables are rejected.
 

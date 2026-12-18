@@ -63,3 +63,45 @@ test('rejects oversized, ambiguous or malformed input', () => {
   expect(() => readTable('', '<table></table><table></table>')).toThrow('multiple')
   expect(() => readTable('', '<table><tr><td colspan="50000">X</td></tr></table>')).toThrow('size')
 })
+
+const clip = (body: string) => readTable('', '<table><tr><td>' + body + '</td></tr></table>')
+test('block boundaries ignore HTML indentation without collapsing explicit breaks', () => {
+  const t = clip('\n <p>One</p>\n <div>Two<br><br>Three</div>\n Four')
+  const output = convert(t, defaults)
+  expect(output.markdown).toContain('One<br>Two<br><br>Three<br>Four')
+  expect(output.breaks).toBe(4)
+  expect(convert(t, { ...defaults, breaks: false }).markdown).toContain('One Two  Three Four')
+})
+test('uses a link title for icon-only anchors and escapes link destinations', () => {
+  const t = clip('<a href="https://a.co/x(y)?a=1&amp;b=2" title="Docs"><img src="ignored"></a>')
+  expect(convert(t, defaults).markdown).toContain('[Docs](https://a.co/x%28y%29?a=1&amp;b=2)')
+  expect(convert(t, { ...defaults, links: false }).markdown).toContain('| Docs |')
+})
+test('fill follows a rectangular span, not true blanks; input stays unchanged', () => {
+  const t = readTable(
+    '',
+    '<table><tr><td colspan="2" rowspan="2"><a href="https://a.co">A</a></td><td></td></tr><tr><td>X</td></tr></table>',
+  )
+  const before = convert(t, defaults)
+  const out = convert(t, { ...defaults, fill: true, header: false })
+  expect(out.ranges).toEqual(['A1:B2'])
+  expect(out.links).toBe(4)
+  expect(out.rows[1][2]).toEqual([])
+  expect(out.rows[2][2][0].text).toBe('X')
+  expect(convert(t, defaults)).toEqual(before)
+})
+test('rowspan zero stops at the end of a row group', () => {
+  const t = readTable(
+    '',
+    '<table><tbody><tr><td rowspan="0">A</td><td>B</td></tr><tr><td>C</td></tr></tbody><tbody><tr><td>D</td><td>E</td></tr></tbody></table>',
+  )
+  const out = convert(t, { ...defaults, fill: true })
+  expect(out.ranges).toEqual(['A1:A2'])
+  expect(out.markdown).toContain('| A | C |\n| D | E |')
+})
+test('blocks disproportionate fill expansion before generating copies', () => {
+  const t = readTable('', '<table><tr><td colspan="200">' + 'x'.repeat(6000) + '</td></tr></table>')
+  const out = convert(t, { ...defaults, fill: true })
+  expect(out.canFill).toBe(false)
+  expect(out.markdown.length).toBeLessThan(10000)
+})

@@ -593,3 +593,18 @@ textarea {
     font-size: 13px;
   }
 }
+.merge-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.merge-info label {
+  font-weight: 600;
+  color: var(--blue);
+}
