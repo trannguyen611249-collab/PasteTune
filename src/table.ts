@@ -6,20 +6,22 @@ type Node = DefaultTreeAdapterMap['childNode']
 export type Part = { text: string; url?: string }
 export type Cell = Part[]
 export type Grid = Cell[][]
+type Region = { r: number; c: number; w: number; h: number }
 export type Table = {
   rows: Grid
   width: number
   uneven: number[]
+  regions: Region[]
   merged: number
   blocked: number
   source: 'HTML' | 'TSV' | 'Text'
 }
-export type Options = { header: boolean; links: boolean; breaks: boolean }
+export type Options = { header: boolean; links: boolean; breaks: boolean; fill?: boolean }
 export const defaults: Options = { header: true, links: true, breaks: true }
 const maxLength = 1_000_000
 const maxCells = 10000
 
-function finish(rows: Grid, source: Table['source'], merged = 0, blocked = 0): Table {
+function finish(rows: Grid, source: Table['source'], regions: Region[] = [], blocked = 0): Table {
   const width = rows.reduce((max, row) => Math.max(max, row.length), 0)
   if (!width) throw Error('empty')
   if (rows.length * width > maxCells || width > 200) throw Error('size')
@@ -28,7 +30,7 @@ function finish(rows: Grid, source: Table['source'], merged = 0, blocked = 0): T
     if (row.length !== width) uneven.push(i + 1)
     for (let c = 0; c < width; c++) row[c] ??= []
   })
-  return { rows, width, source, uneven, merged, blocked }
+  return { rows, width, source, uneven, regions, merged: regions.length, blocked }
 }
 
 function isElement(n: Node): n is Element {
@@ -66,8 +68,10 @@ function htmlTable(html: string): Table | undefined {
   if (!tables.length) return
   const lines = find(tables[0].childNodes, 'tr')
   const rows: Grid = lines.map(() => [])
+  const regions: Region[] = []
+  // rowspan=0 stops at the end of its own thead/tbody/tfoot, not the next group.
+  const groupEnds = new Map(lines.map((line, index) => [line.parentNode, index + 1]))
   let blocked = 0,
-    merged = 0,
     occupied = 0
 
   function parts(el: Element, depth = 0): Part[] {
@@ -120,10 +124,11 @@ function htmlTable(html: string): Table | undefined {
       while (rows[r][c]) c++
       const w = Math.max(1, parseInt(attr(el, 'colspan') ?? '') || 1)
       const span = parseInt(attr(el, 'rowspan') ?? '')
-      const h = Math.min(lines.length - r, span === 0 ? lines.length - r : Math.max(1, span || 1))
+      const left = groupEnds.get(tr.parentNode)! - r
+      const h = Math.min(left, span === 0 ? left : Math.max(1, span || 1))
       occupied += w * h
       if (occupied > maxCells || c + w > 200) throw Error('size')
-      if (w * h > 1) merged++
+      if (w * h > 1) regions.push({ r, c, w, h })
       for (let y = r; y < r + h; y++)
         for (let x = c; x < c + w; x++) {
           if (rows[y][x]) throw Error('overlap')
@@ -133,7 +138,7 @@ function htmlTable(html: string): Table | undefined {
       c += w
     }
   })
-  return finish(rows, 'HTML', merged, blocked)
+  return finish(rows, 'HTML', regions, blocked)
 }
 
 export function readTable(plain: string, html = ''): Table {
@@ -175,13 +180,34 @@ function destination(url: string) {
     .replace(/&/g, '&amp;')
 }
 
+function address(row: number, col: number) {
+  const prefix = col >= 26 ? String.fromCharCode(64 + Math.floor(col / 26)) : ''
+  return prefix + String.fromCharCode(65 + (col % 26)) + (row + 1)
+}
+
 export function convert(table: Table, options: Options) {
+  const ranges = table.regions.map(
+    ({ r, c, w, h }) => address(r, c) + ':' + address(r + h - 1, c + w - 1),
+  )
+  // Bound amplification before materializing copies of rich cells.
+  let extra = 0
+  for (const { r, c, w, h } of table.regions) {
+    const cost = table.rows[r][c].reduce(
+      (sum, p) => sum + p.text.length + (p.url?.length ?? 0) + 16,
+      0,
+    )
+    extra += cost * (w * h - 1)
+  }
+  const canFill = extra <= maxLength
+  const fill = options.fill && canFill && ranges.length > 0
+  const body = fill ? table.rows.map((row) => row.slice()) : table.rows
+  if (fill) {
+    for (const { r, c, w, h } of table.regions)
+      for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) body[y][x] = table.rows[r][c]
+  }
   const rows: Grid = options.header
-    ? table.rows
-    : [
-        Array.from({ length: table.width }, (_, i) => [{ text: 'Column ' + (i + 1) }]),
-        ...table.rows,
-      ]
+    ? body
+    : [Array.from({ length: table.width }, (_, i) => [{ text: 'Column ' + (i + 1) }]), ...body]
   let links = 0,
     breaks = 0
   const lines = rows.map(
@@ -204,5 +230,5 @@ export function convert(table: Table, options: Options) {
       ' |',
   )
   lines.splice(1, 0, '|' + ' --- |'.repeat(table.width))
-  return { rows, links, breaks, markdown: lines.join('\n') }
+  return { ranges, canFill, rows, links, breaks, markdown: lines.join('\n') }
 }
