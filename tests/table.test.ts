@@ -63,3 +63,17 @@ test('rejects oversized, ambiguous or malformed input', () => {
   expect(() => readTable('', '<table></table><table></table>')).toThrow('multiple')
   expect(() => readTable('', '<table><tr><td colspan="50000">X</td></tr></table>')).toThrow('size')
 })
+
+const clip = (body: string) => readTable('', '<table><tr><td>' + body + '</td></tr></table>')
+test('block boundaries ignore HTML indentation without collapsing explicit breaks', () => {
+  const t = clip('\n <p>One</p>\n <div>Two<br><br>Three</div>\n Four')
+  const output = convert(t, defaults)
+  expect(output.markdown).toContain('One<br>Two<br><br>Three<br>Four')
+  expect(output.breaks).toBe(4)
+  expect(convert(t, { ...defaults, breaks: false }).markdown).toContain('One Two  Three Four')
+})
+test('uses a link title for icon-only anchors and escapes link destinations', () => {
+  const t = clip('<a href="https://a.co/x(y)?a=1&amp;b=2" title="Docs"><img src="ignored"></a>')
+  expect(convert(t, defaults).markdown).toContain('[Docs](https://a.co/x%28y%29?a=1&amp;b=2)')
+  expect(convert(t, { ...defaults, links: false }).markdown).toContain('| Docs |')
+})

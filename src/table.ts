@@ -76,18 +76,39 @@ function htmlTable(html: string): Table | undefined {
     if (el.tagName === 'br') return [{ text: '\n' }]
     if (el.tagName === 'img') return [{ text: attr(el, 'alt') ?? '' }]
     const result: Part[] = []
+    // Source indentation between paragraphs isn't a user-entered line break.
+    const blocks = ['div', 'p', 'li']
+    const hasBlocks = el.childNodes.some((n) => isElement(n) && blocks.includes(n.tagName))
+    let afterBlock = false
     for (const child of el.childNodes) {
-      if ('value' in child) result.push({ text: child.value })
-      else if (isElement(child)) {
-        if (['div', 'p'].includes(child.tagName) && result.length) result.push({ text: '\n' })
-        result.push(...parts(child, depth + 1))
+      const block = isElement(child) && blocks.includes(child.tagName)
+      const content: Part[] = []
+      if ('value' in child) {
+        const text = hasBlocks ? child.value.replace(/^\s*[\r\n]\s*|[\r\n]\s*$/g, '') : child.value
+        if (!text || (hasBlocks && !text.trim() && (afterBlock || !result.length))) continue
+        content.push({ text })
+      } else if (isElement(child)) {
+        for (const part of parts(child, depth + 1)) content.push(part)
       }
+      if (!content.length) continue
+      if (
+        (block || afterBlock) &&
+        result.length &&
+        !result.at(-1)!.text.endsWith('\n') &&
+        !content[0].text.startsWith('\n')
+      )
+        result.push({ text: '\n' })
+      for (const part of content) result.push(part)
+      afterBlock = block
     }
     const href = attr(el, 'href')
     if (el.tagName === 'a' && href) {
       const url = safeLink(href)
       if (!url) blocked++
-      else return [{ text: result.map((p) => p.text).join('') || url, url }]
+      else {
+        const label = result.map((p) => p.text).join('')
+        return [{ text: label.trim() ? label : attr(el, 'title')?.trim() || url, url }]
+      }
     }
     return result
   }
